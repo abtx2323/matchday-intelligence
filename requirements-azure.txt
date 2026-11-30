@@ -1,7 +1,7 @@
 # Microsoft Agent Framework + Microsoft Foundry / Azure OpenAI (keyless auth via Entra ID).
 -r requirements.txt
 agent-framework-core==1.26.0
-agent-framework-foundry==1.15.0
+agent-framework-foundry==1.16.2
 agent-framework-openai==1.18.2
 azure-ai-projects==2.7.0
 azure-identity==1.26.0
