@@ -1,0 +1,85 @@
+# Lint, test, build the container and check the Bicep on every PR and on pushes to test/main,
+# so Dependabot bumps (including base-image jumps) are verified before they merge.
+name: CI
+
+on:
+  push:
+    branches: [main, test]
+  pull_request:
+    branches: [main, test]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Lint and test (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.12 is the documented local version; 3.15 matches the Docker base image.
+        python: ["3.12", "3.15"]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+          allow-prereleases: true
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - name: Install dependencies
+        run: python -m pip install -r requirements-dev.txt
+      - name: Ruff
+        run: ruff check .
+      - name: Pytest
+        run: pytest
+
+  docker:
+    name: Docker build and health check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Build image
+        run: docker build -t matchday:ci .
+      - name: Start container and wait for /healthz
+        run: |
+          docker run -d --name matchday -p 8000:8000 matchday:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/healthz; then
+              echo
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs matchday
+          exit 1
+      - name: Smoke-test the API
+        run: |
+          curl -fsS "http://127.0.0.1:8000/api/match/6" > /dev/null
+          curl -fsS "http://127.0.0.1:8000/api/match/6/events?limit=5" > /dev/null
+      - name: Container logs
+        if: always()
+        run: docker logs matchday || true
+
+  bicep:
+    name: Bicep build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Compile infra/main.bicep
+        run: az bicep build --file infra/main.bicep --stdout > /dev/null
