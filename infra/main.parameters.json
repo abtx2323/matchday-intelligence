@@ -6,6 +6,10 @@
     "location": { "value": "${AZURE_LOCATION}" },
     "provider": { "value": "${MDI_PROVIDER=template}" },
     "foundryProjectEndpoint": { "value": "${FOUNDRY_PROJECT_ENDPOINT=}" },
-    "foundryModel": { "value": "${FOUNDRY_MODEL=}" }
+    "foundryModel": { "value": "${FOUNDRY_MODEL=}" },
+    "azureOpenAiEndpoint": { "value": "${AZURE_OPENAI_ENDPOINT=}" },
+    "azureOpenAiDeployment": { "value": "${AZURE_OPENAI_DEPLOYMENT=}" },
+    "azureOpenAiApiVersion": { "value": "${AZURE_OPENAI_API_VERSION=2024-10-21}" },
+    "allowedOrigins": { "value": "${ALLOWED_ORIGINS=}" }
   }
 }

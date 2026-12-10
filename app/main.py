@@ -96,6 +96,16 @@ def _compare(seed: int, analyst: ViewerProfile, casual: ViewerProfile, limit: in
     return json.dumps(body, separators=(",", ":")).encode()
 
 
+@lru_cache(maxsize=32)
+def _events(seed: int, limit: int) -> bytes:
+    """Raw synthetic events for a seed. Generating ~1,900 events is CPU work, so it is cached
+    and, like the other batch endpoints, runs in a worker thread rather than on the event loop."""
+    sim = MatchSimulator(seed)
+    evs = sim.events()[:limit]
+    body = {"meta": sim.meta.to_dict(), "count": len(evs), "events": [e.to_dict() for e in evs]}
+    return json.dumps(body, separators=(",", ":")).encode()
+
+
 def _recap(seed: int, profile: ViewerProfile) -> bytes | None:
     recaps = [o for o in json.loads(_timeline(seed, profile))["overlays"] if o["type"] == "recap"]
     return json.dumps(recaps[-1], separators=(",", ":")).encode() if recaps else None
@@ -157,6 +167,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "no-referrer")
         response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        # Ingress is HTTPS-only in Azure; browsers ignore this header on plain-HTTP local runs.
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
         if not request.url.path.startswith("/api/docs"):
             response.headers.setdefault(
                 "Content-Security-Policy",
@@ -206,9 +218,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/match/{seed}/events")
     async def match_events(seed: SeedPath, limit: Annotated[int, Query(ge=1, le=5000)] = 5000) -> Response:
-        sim = MatchSimulator(seed)
-        evs = sim.events()[:limit]
-        return {"meta": sim.meta.to_dict(), "count": len(evs), "events": [e.to_dict() for e in evs]}
+        return _json(await heavy(_events, seed, limit))
 
     @app.get("/api/match/{seed}/timeline")
     async def timeline(
@@ -242,7 +252,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lang: LangQ = Language.EN,
         club: ClubQ = None,
         player: PlayerQ = None,
-    ) -> dict[str, Any]:
+    ) -> Response:
         prof = _profile(MatchSimulator(seed).meta, mode, lang, club, player)
         result = await heavy(_recap, seed, prof)
         if result is None:

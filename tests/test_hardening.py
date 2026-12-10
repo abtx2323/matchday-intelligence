@@ -232,6 +232,36 @@ def test_heavy_endpoints_run_off_event_loop_and_are_cached(monkeypatch):
     assert isinstance(main_mod._timeline(8, ViewerProfile()), bytes)  # cached as compact JSON
 
 
+def test_events_endpoint_runs_off_event_loop_and_is_cached(monkeypatch):
+    import threading
+
+    main_mod._events.cache_clear()
+    seen = []
+    real_simulator = main_mod.MatchSimulator
+
+    class Spy(real_simulator):
+        def events(self):
+            try:
+                asyncio.get_running_loop()
+                on_loop = True
+            except RuntimeError:
+                on_loop = False
+            seen.append((threading.current_thread() is threading.main_thread(), on_loop))
+            return super().events()
+
+    monkeypatch.setattr(main_mod, "MatchSimulator", Spy)
+    with TestClient(create_app(Settings())) as c:
+        a = c.get("/api/match/9/events").json()
+        b = c.get("/api/match/9/events").json()
+        short = c.get("/api/match/9/events?limit=5").json()
+    assert a == b and a["count"] > 1000 and short["count"] == 5
+    assert short["events"] == a["events"][:5]
+    assert len(seen) == 2  # full list once (cached for the repeat), limit=5 once
+    assert all(not main and not loop for main, loop in seen)  # worker thread, no event loop
+    info = main_mod._events.cache_info()
+    assert info.hits >= 1 and info.misses == 2
+
+
 def test_recap_missing_is_clean_404(monkeypatch):
     monkeypatch.setattr(main_mod, "_recap", lambda seed, prof: None)
     with TestClient(create_app(Settings())) as c:

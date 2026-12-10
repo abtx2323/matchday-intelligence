@@ -12,6 +12,10 @@ param location string = resourceGroup().location
 param provider string = 'template'
 param foundryProjectEndpoint string = ''
 param foundryModel string = ''
+// Azure OpenAI (provider = 'azure_openai'); the app fails fast at startup if these are missing.
+param azureOpenAiEndpoint string = ''
+param azureOpenAiDeployment string = ''
+param azureOpenAiApiVersion string = '2024-10-21'
 param allowedOrigins string = ''
 // azd sets this after the first image push; the placeholder lets the first provision succeed.
 param webImageName string = 'mcr.microsoft.com/azuredocs/containerapps-helloworld:latest'
@@ -105,6 +109,9 @@ resource web 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'MDI_PROVIDER', value: provider }
             { name: 'FOUNDRY_PROJECT_ENDPOINT', value: foundryProjectEndpoint }
             { name: 'FOUNDRY_MODEL', value: foundryModel }
+            { name: 'AZURE_OPENAI_ENDPOINT', value: azureOpenAiEndpoint }
+            { name: 'AZURE_OPENAI_DEPLOYMENT', value: azureOpenAiDeployment }
+            { name: 'AZURE_OPENAI_API_VERSION', value: azureOpenAiApiVersion }
             { name: 'AZURE_CLIENT_ID', value: identity.properties.clientId }
             { name: 'ALLOWED_ORIGINS', value: allowedOrigins }
             { name: 'MDI_TRUSTED_PROXY_HOPS', value: '1' } // ACA ingress appends the client IP
