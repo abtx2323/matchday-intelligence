@@ -5,4 +5,4 @@ agent-framework-foundry==1.15.0
 agent-framework-openai==1.18.2
 azure-ai-projects==2.7.0
 azure-identity==1.26.0
-openai==3.31.0
+openai==3.57.0
