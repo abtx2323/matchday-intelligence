@@ -93,6 +93,8 @@ Ids are stable: the same seed and profile always produce the same overlays.
 
 ## Run locally
 
+Python 3.12 or newer. CI tests on 3.12 and 3.15, and the Docker image uses 3.15.
+
 ```bash
 python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt          # or requirements.txt for offline-only
@@ -121,7 +123,7 @@ Docker: `docker build -t matchday . && docker run -p 8000:8000 matchday`
 | `GET /api/match/{seed}/recap` | Personalized full-time recap |
 | `GET /api/schema`, `/api/docs`, `/healthz` | Schema, OpenAPI docs, health |
 
-Batch endpoints (`timeline`, `compare`, `recap`) use the deterministic template voice, run in a
+Batch endpoints (`events`, `timeline`, `compare`, `recap`) use the deterministic template voice, run in a
 worker thread and are cached per seed and profile; the live stream is where model voices are used.
 Model use is bounded app-wide: a single shared provider, cache and circuit breaker, plus lifetime
 and hourly call budgets that fall back to templates. Requests are rate limited per client, live
@@ -145,6 +147,9 @@ pytest          # all offline, no Azure credentials needed (pytest --cov=app for
 ruff check .    # lint
 ```
 
+GitHub Actions (`.github/workflows/ci.yml`) runs ruff and pytest on Python 3.12 and 3.15, builds
+the Docker image and checks `/healthz`, and compiles the Bicep, on every PR into `test` or `main`.
+
 The tests cover simulator determinism and realism, every agent, orchestration handoffs, agent
 failure retry and degradation, provider outage fallback, the circuit breaker, timeouts, stream
 resume, personalization differences (analyst vs casual, club, player focus, language), overlay
@@ -163,6 +168,12 @@ azd env set AZURE_LOCATION eastus2
 azd env set MDI_PROVIDER foundry
 azd env set FOUNDRY_PROJECT_ENDPOINT "https://<resource>.services.ai.azure.com/api/projects/<project>"
 azd env set FOUNDRY_MODEL gpt-4o-mini
+# Or Azure OpenAI instead of Foundry:
+#   azd env set MDI_PROVIDER azure_openai
+#   azd env set AZURE_OPENAI_ENDPOINT "https://<resource>.openai.azure.com"
+#   azd env set AZURE_OPENAI_DEPLOYMENT gpt-4o-mini
+# Optional: allow cross-origin reads from a renderer on another origin.
+#   azd env set ALLOWED_ORIGINS "https://graphics.example"
 azd up                      # provisions infra/main.bicep, builds and pushes the image, deploys
 ```
 
@@ -173,6 +184,8 @@ PRINCIPAL=$(azd env get-value WEB_IDENTITY_PRINCIPAL_ID)
 az role assignment create --assignee-object-id "$PRINCIPAL" --assignee-principal-type ServicePrincipal \
   --role "Azure AI User" --scope <foundry-resource-id>
 ```
+
+For Azure OpenAI, assign `Cognitive Services OpenAI User` on the Azure OpenAI resource instead.
 
 `azd env get-value WEB_URL` prints the public URL to give the judges.
 

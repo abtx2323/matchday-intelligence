@@ -20,6 +20,7 @@ def test_health_and_security_headers(client):
     assert r.status_code == 200 and r.json()["provider"] == "template"
     assert r.headers["x-content-type-options"] == "nosniff"
     assert "default-src 'self'" in r.headers["content-security-policy"]
+    assert r.headers["strict-transport-security"].startswith("max-age=")
     assert "access-control-allow-origin" not in r.headers
 
 
